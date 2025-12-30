@@ -101,4 +101,13 @@ std::optional<mouse_data> UsbMouseWrapper::get_mouse_status()
 UsbMouseWrapper::~UsbMouseWrapper()
 {
     stop_mouse();
+    // 【修复】如果线程从未启动，UsbMouse_Exit 不会被调用
+    // 需要确保 libusb 上下文被正确释放
+    if (mouse_info.ctx != nullptr)
+    {
+        // UsbDevice_Free 是安全的，即使 dev_list 未初始化
+        UsbDevice_Free(&mouse_info.dev_list);
+        libusb_exit(mouse_info.ctx);
+        mouse_info.ctx = nullptr;
+    }
 }

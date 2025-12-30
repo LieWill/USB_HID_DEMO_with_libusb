@@ -38,11 +38,18 @@ bool UsbMouse_Init(UsbMouse_Info_t *info)
 
 int UsbMouse_Find(UsbMouse_Info_t *info)
 {
-    libusb_get_device_list(info->ctx, &info->devs);
+    // 【修复】检查 libusb_get_device_list 返回值
+    ssize_t cnt = libusb_get_device_list(info->ctx, &info->devs);
+    if (cnt < 0)
+    {
+        LOG_E("获取USB设备列表失败: %s\n", libusb_error_name((int)cnt));
+        return 0;
+    }
     UsbDevice_Init(&info->dev_list, (UsbDevice_Type_t){0x03, 0x01, 0x02}); // HID类，Boot子类，鼠标协议
     UsbDevice_Find(info->devs, &info->dev_list);
     LOG_I("总共找到 %d 个鼠标设备\n", info->dev_list.count);
     libusb_free_device_list(info->devs, 1);
+    info->devs = NULL;  // 【修复】释放后置空，避免悬挂指针
     return info->dev_list.count;
 }
 
@@ -90,6 +97,9 @@ bool UsbMouse_Start(UsbMouse_Info_t *info, int interface_index)
     if (r < 0)
     {
         LOG_E("接口声明失败: %s\n", libusb_error_name(r));
+        // 【修复】claim 失败时关闭已打开的设备句柄，避免资源泄漏
+        libusb_close(info->handle);
+        info->handle = NULL;
         return false;
     }
 

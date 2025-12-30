@@ -83,4 +83,13 @@ std::string UsbKeyboardWrapper::get_key_buffer()
 UsbKeyboardWrapper::~UsbKeyboardWrapper()
 {
     stop_keyboard();
+    // 【修复】如果线程从未启动，UsbKeyboard_Exit 不会被调用
+    // 需要确保 libusb 上下文被正确释放
+    if (kb_info.ctx != nullptr)
+    {
+        // UsbDevice_Free 是安全的，即使 dev_list 未初始化
+        UsbDevice_Free(&kb_info.dev_list);
+        libusb_exit(kb_info.ctx);
+        kb_info.ctx = nullptr;
+    }
 }

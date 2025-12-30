@@ -252,6 +252,39 @@ typedef struct {
 
 ---
 
+## 🛡️ 内存安全
+
+本项目已针对以下内存管理漏洞进行了修复：
+
+### 已修复的漏洞
+
+| 漏洞编号 | 文件 | 问题描述 | 修复方案 |
+|---------|------|---------|---------|
+| **#1** | `usb_device_find.c` | 越界写入：检查数组容量前就写入 `interface_num` | 调整代码顺序，先扩展容量再写入数据 |
+| **#2** | `usb_device_find.c` | 内存分配失败处理不当：`realloc` 失败后 `break` 导致资源泄漏 | 改为 `return` 并正确释放 config 描述符 |
+| **#3** | `usb_device_find.c` | 初始化状态不一致：`malloc` 失败后 `capacity` 未置零 | 失败时设置 `capacity=0`，并在 `Find` 中检查 |
+| **#4** | `usb_keyboard_wrapper.hpp` | 数据竞争：`thread_running` 未使用原子类型 | 改为 `std::atomic<bool>` |
+| **#5** | `usb_mouse_host.c` | 返回值未检查：`libusb_get_device_list` 可能失败 | 添加返回值检查和错误处理 |
+| **#6** | `usb_keyboard_host.c` | 悬挂指针：`libusb_free_device_list` 后指针未置空 | 释放后设置 `devs = NULL` |
+| **#7** | `usb_mouse_host.c` | 资源泄漏：`claim_interface` 失败时未关闭 `handle` | 失败时关闭 handle 并置空 |
+| **#8** | `usb_keyboard_host.c` | 资源泄漏：`claim_interface` 失败时未关闭 `handle` | 失败时关闭 handle 并置空 |
+| **#9** | `usb_device_find.c` | 空指针风险：`UsbDevice_Free` 未检查 `device_ids` | 添加 NULL 检查后再释放 |
+| **#10** | `usb_mouse_wrapper.cpp` | 上下文泄漏：析构时 libusb 上下文可能未释放 | 析构函数中确保释放所有资源 |
+| **#11** | `usb_keyboard_wrapper.cpp` | 上下文泄漏：析构时 libusb 上下文可能未释放 | 析构函数中确保释放所有资源 |
+
+### 内存管理最佳实践
+
+本项目遵循以下内存管理原则：
+
+1. **RAII 原则** - C++ 封装类使用析构函数自动释放资源
+2. **空指针检查** - 所有指针操作前进行有效性验证
+3. **原子操作** - 多线程共享变量使用 `std::atomic`
+4. **资源配对** - `malloc/free`、`init/exit` 成对调用
+5. **防御性编程** - 函数入口检查参数有效性
+6. **错误路径清理** - 失败时释放已申请的资源，避免泄漏
+
+---
+
 ## 📋 注意事项
 
 1. **权限要求**: 在 Linux 上访问 USB 设备通常需要 root 权限，或配置 udev 规则
